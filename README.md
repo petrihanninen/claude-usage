@@ -29,8 +29,13 @@ make run        # build the .app bundle and launch it from dist/
 make install    # copy to /Applications and launch
 ```
 
-Use the **Launch at Login** toggle in the menu to have it start automatically
-(works best when installed in /Applications).
+To have it start automatically, use the **Launch at Login** toggle in the
+menu, or from the command line (the app must be in /Applications first):
+
+```sh
+/Applications/ClaudeUsage.app/Contents/MacOS/ClaudeUsage --enable-login
+/Applications/ClaudeUsage.app/Contents/MacOS/ClaudeUsage --disable-login
+```
 
 The bundle is ad-hoc signed (`codesign --sign -`), which is fine for a
 locally built personal app.

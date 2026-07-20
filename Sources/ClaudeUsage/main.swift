@@ -1,4 +1,23 @@
 import AppKit
+import ServiceManagement
+
+// Register/unregister the app as a login item from the command line, e.g.
+// /Applications/ClaudeUsage.app/Contents/MacOS/ClaudeUsage --enable-login
+if CommandLine.arguments.contains("--enable-login") || CommandLine.arguments.contains("--disable-login") {
+    let enable = CommandLine.arguments.contains("--enable-login")
+    do {
+        if enable {
+            try SMAppService.mainApp.register()
+        } else if SMAppService.mainApp.status == .enabled {
+            try SMAppService.mainApp.unregister()
+        }
+        print("Launch at login \(enable ? "enabled" : "disabled") (status: \(SMAppService.mainApp.status.rawValue))")
+    } catch {
+        print("Failed to \(enable ? "enable" : "disable") launch at login: \(error.localizedDescription)")
+        exit(1)
+    }
+    exit(0)
+}
 
 // Headless check mode: `ClaudeUsage --check` fetches usage once and prints it,
 // so the credential + network path can be verified from a terminal.
