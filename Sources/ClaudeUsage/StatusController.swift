@@ -8,6 +8,8 @@ final class StatusController: NSObject, NSMenuDelegate {
     private var snapshot: UsageSnapshot?
     private var lastError: UsageError?
     private var inFlight = false
+    // After a 429, hold off automatic fetches until this date.
+    private var backoffUntil = Date.distantPast
 
     func start() {
         if let button = statusItem.button {
@@ -22,18 +24,27 @@ final class StatusController: NSObject, NSMenuDelegate {
         refresh()
 
         timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
-            self?.refresh()
+            self?.autoRefresh()
         }
         timer?.tolerance = 10
 
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
         ) { [weak self] _ in
-            self?.refresh()
+            self?.autoRefresh()
         }
     }
 
     func menuWillOpen(_ menu: NSMenu) {
+        // Don't refetch on every open — the data is at most a minute old anyway.
+        if let snapshot, Date().timeIntervalSince(snapshot.fetchedAt) < 30, lastError == nil {
+            return
+        }
+        autoRefresh()
+    }
+
+    private func autoRefresh() {
+        guard Date() >= backoffUntil else { return }
         refresh()
     }
 
@@ -47,8 +58,12 @@ final class StatusController: NSObject, NSMenuDelegate {
             case .success(let snapshot):
                 self.snapshot = snapshot
                 self.lastError = nil
+                self.backoffUntil = .distantPast
             case .failure(let error):
                 self.lastError = error
+                if case .rateLimited(let retryAt) = error {
+                    self.backoffUntil = retryAt ?? Date().addingTimeInterval(300)
+                }
             }
             self.updateButton()
             self.rebuildMenu()

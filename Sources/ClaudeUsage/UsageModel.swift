@@ -20,6 +20,7 @@ struct UsageSnapshot {
 enum UsageError: Error {
     case notLoggedIn
     case tokenExpired
+    case rateLimited(retryAt: Date?)
     case http(Int)
     case network(String)
     case badResponse(String)
@@ -30,6 +31,13 @@ enum UsageError: Error {
             return "No Claude Code credentials found — sign in with the claude CLI first."
         case .tokenExpired:
             return "Token expired — open Claude Code once to refresh it."
+        case .rateLimited(let retryAt):
+            if let retryAt {
+                let formatter = DateFormatter()
+                formatter.timeStyle = .short
+                return "Rate limited — retrying after \(formatter.string(from: retryAt))."
+            }
+            return "Rate limited — will retry automatically."
         case .http(let code):
             return "Anthropic API returned HTTP \(code)."
         case .network(let detail):

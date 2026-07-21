@@ -40,7 +40,14 @@ final class UsageClient {
                 return
             }
             guard http.statusCode == 200 else {
-                result = .failure(http.statusCode == 401 ? .tokenExpired : .http(http.statusCode))
+                switch http.statusCode {
+                case 401:
+                    result = .failure(.tokenExpired)
+                case 429:
+                    result = .failure(.rateLimited(retryAt: Self.retryDate(from: http)))
+                default:
+                    result = .failure(.http(http.statusCode))
+                }
                 return
             }
             do {
@@ -54,6 +61,20 @@ final class UsageClient {
 
         semaphore.wait()
         return result
+    }
+
+    // Retry-After is either delta-seconds or an HTTP-date (RFC 9110).
+    private static func retryDate(from response: HTTPURLResponse) -> Date? {
+        guard let header = response.value(forHTTPHeaderField: "Retry-After")?
+            .trimmingCharacters(in: .whitespaces) else { return nil }
+        if let seconds = TimeInterval(header), seconds >= 0 {
+            return Date().addingTimeInterval(seconds)
+        }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(identifier: "GMT")
+        formatter.dateFormat = "EEE, dd MMM yyyy HH:mm:ss zzz"
+        return formatter.date(from: header)
     }
 
     // Claude Code writes its OAuth credentials with the `security` CLI, so that
